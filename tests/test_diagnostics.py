@@ -39,3 +39,42 @@ def test_capacity_agent_labels_estimates_when_prometheus_unavailable(mock_client
     for item in capacity["pod_analyses"]:
         assert item["data_type"] == "estimate"
         assert item["actual_usage"] is None
+
+
+def test_diagnostics_detects_create_container_config_error(test_settings):
+    discovery = {
+        "namespace": "microservices",
+        "pods": [
+            {
+                "name": "checkoutservice-5f8d-abc",
+                "deployment": "checkoutservice",
+                "phase": "Pending",
+                "node": "node-1",
+                "containers": [
+                    {
+                        "name": "server",
+                        "image": "example/checkoutservice:1.0",
+                        "ready": False,
+                        "reason": "CreateContainerConfigError",
+                        "message": 'configmap "checkout-config" not found',
+                        "restart_count": 0,
+                        "last_terminated": None,
+                        "resources": {},
+                    }
+                ],
+            }
+        ],
+        "events": [
+            {
+                "type": "Warning",
+                "reason": "Failed",
+                "message": 'Error: configmap "checkout-config" not found',
+                "involved_object": "checkoutservice-5f8d-abc",
+            }
+        ],
+        "pod_logs": {},
+    }
+    diagnostics = DiagnosticsAgent(LLMService(test_settings)).run(discovery)
+    assert len(diagnostics["incidents"]) == 1
+    assert diagnostics["incidents"][0]["failure_type"] == "CreateContainerConfigError"
+    assert "checkout-config" in diagnostics["incidents"][0]["root_cause"]

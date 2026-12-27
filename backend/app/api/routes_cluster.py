@@ -33,8 +33,23 @@ def cluster_overview(
     namespace_summaries = []
 
     for ns in namespaces:
-        deps = client.list_deployments(ns)
-        pods = client.list_pods(ns)
+        try:
+            deps = client.list_deployments(ns)
+            pods = client.list_pods(ns)
+        except Exception as exc:
+            # Skip inaccessible or not-yet-created namespaces cleanly instead of failing the overview.
+            namespace_summaries.append(
+                {
+                    "namespace": ns,
+                    "deployments": 0,
+                    "pods": 0,
+                    "running_pods": 0,
+                    "failed_pods": 0,
+                    "can_remediate": orchestrator.rbac.can_remediate(ns).allowed,
+                    "error": str(exc),
+                }
+            )
+            continue
         total_deployments += len(deps)
         total_pods += len(pods)
         ns_running = 0

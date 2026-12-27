@@ -162,6 +162,19 @@ class DiagnosticsAgent:
                     "evidence": evidence,
                 }
 
+            # 3b. Check CreateContainerConfigError / InvalidImageName (common in multi-service apps)
+            if reason in ("CreateContainerConfigError", "InvalidImageName"):
+                evidence.append({"source": "container_status", "detail": f"state=waiting, reason={reason}, message={message}"})
+                for ev in warning_events[:2]:
+                    evidence.append({"source": f"event:{ev.get('reason')}", "detail": ev.get("message", "")})
+                return {
+                    "container_name": c_name,
+                    "failure_type": reason,
+                    "severity": "high",
+                    "root_cause": message or f"Container '{c_name}' failed to start due to {reason}.",
+                    "evidence": evidence,
+                }
+
         # 4. Check Pending (unscheduled pod)
         if pod.get("phase") == "Pending" or any(e.get("reason") == "FailedScheduling" for e in warning_events):
             c_name = containers[0]["name"] if containers else ""

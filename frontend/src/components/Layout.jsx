@@ -98,7 +98,9 @@ export default function Layout({ children }) {
           </div>
           <button className="btn btn-primary" onClick={handleQuickDiagnose} disabled={running}>
             <Play size={14} />
-            {running ? "Running 6 Agents..." : "Run Diagnosis (dev-team)"}
+            {running
+              ? "Running 6 Agents..."
+              : `Run Diagnosis (${sysInfo?.allowed_namespaces?.[0] || "dev-team"})`}
           </button>
         </header>
 

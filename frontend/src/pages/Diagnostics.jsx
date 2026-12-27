@@ -9,12 +9,27 @@ import WorkflowStepper from "../components/WorkflowStepper";
 
 export default function Diagnostics() {
   const [reports, setReports] = useState([]);
+  const [namespaces, setNamespaces] = useState([]);
   const [selectedReport, setSelectedReport] = useState(null);
   const [severityFilter, setSeverityFilter] = useState("all");
   const [namespace, setNamespace] = useState("dev-team");
   const [running, setRunning] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    api
+      .getNamespaces()
+      .then((res) => {
+        const list = res.namespaces || [];
+        setNamespaces(list);
+        if (list.length > 0 && !list.some((n) => n.name === namespace)) {
+          const writable = list.find((n) => n.can_remediate);
+          setNamespace(writable ? writable.name : list[0].name);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const loadReports = async (pickId = null) => {
     setLoading(true);
@@ -66,9 +81,15 @@ export default function Diagnostics() {
         </div>
         <div className="row-actions">
           <select value={namespace} onChange={(e) => setNamespace(e.target.value)}>
-            <option value="dev-team">dev-team</option>
-            <option value="test-team">test-team</option>
-            <option value="default">default</option>
+            {namespaces.length > 0 ? (
+              namespaces.map((ns) => (
+                <option key={ns.name} value={ns.name}>
+                  {ns.name} {ns.can_remediate ? "(read/write)" : "(read-only)"}
+                </option>
+              ))
+            ) : (
+              <option value={namespace}>{namespace}</option>
+            )}
           </select>
           <button className="btn btn-primary" onClick={handleRun} disabled={running}>
             <Play size={14} /> {running ? "Diagnosing..." : "Run Diagnosis"}

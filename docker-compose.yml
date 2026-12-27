@@ -30,6 +30,8 @@ services:
       APP_ENV: development
       DATABASE_URL: postgresql+psycopg://k8sops:change-me-in-local-dev@postgres:5432/k8sops
       K8S_MODE: ${K8S_MODE:-mock}
+      KUBECONFIG_PATH: ${KUBECONFIG_PATH:-}
+      REMEDIATION_KUBECONFIG_PATH: ${REMEDIATION_KUBECONFIG_PATH:-}
       AI_PROVIDER: ${AI_PROVIDER:-mock}
       AWS_REGION: ${AWS_REGION:-us-east-1}
       BEDROCK_MODEL_ID: ${BEDROCK_MODEL_ID:-anthropic.claude-3-5-sonnet-20240620-v1:0}
@@ -39,7 +41,10 @@ services:
       READONLY_NAMESPACES: ${READONLY_NAMESPACES:-dev-team,test-team,default}
       ALLOWED_NAMESPACES: ${ALLOWED_NAMESPACES:-dev-team}
       REMEDIATION_ENABLED: ${REMEDIATION_ENABLED:-true}
+      MAX_CPU_LIMIT_MILLICORES: ${MAX_CPU_LIMIT_MILLICORES:-2000}
+      MAX_MEMORY_LIMIT_MI: ${MAX_MEMORY_LIMIT_MI:-2048}
       PROMETHEUS_URL: ${PROMETHEUS_URL:-}
+      API_AUTH_TOKEN: ${API_AUTH_TOKEN:-}
       CORS_ORIGINS: http://localhost:5173,http://localhost:3000,http://localhost:8080
     ports:
       - "8000:8000"

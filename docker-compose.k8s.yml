@@ -1,0 +1,24 @@
+# ============================================================================
+# Docker Compose Override for Connecting to a REAL Kubernetes Cluster
+# (k3s, kind, minikube, or AWS EKS) via kubeconfig.
+#
+# Usage on Ubuntu EC2:
+#   1. Make sure your kubeconfig is readable at ~/.kube/config
+#      (or set KUBECONFIG_HOST_PATH in .env).
+#   2. Set READONLY_NAMESPACES & ALLOWED_NAMESPACES in .env to match your
+#      real microservices namespaces.
+#   3. Run:
+#      docker compose -f docker-compose.yml -f docker-compose.k8s.yml up -d --build
+#
+# NOTE: If using single-node k3s/kind on the same EC2 host, replace 127.0.0.1
+# in your kubeconfig with `host.docker.internal` (or the EC2 private IP).
+# ============================================================================
+services:
+  backend:
+    environment:
+      K8S_MODE: kubeconfig
+      KUBECONFIG_PATH: /home/appuser/.kube/config
+    volumes:
+      - ${KUBECONFIG_HOST_PATH:-~/.kube/config}:/home/appuser/.kube/config:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"

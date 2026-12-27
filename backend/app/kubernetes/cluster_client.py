@@ -588,9 +588,18 @@ class KubernetesClusterClient:
     def list_namespaces(self) -> List[str]:
         if self.is_mock:
             return [ns for ns in _MOCK_STATE.namespaces if self.rbac.can_discover(ns).allowed]
-        resp = self._core_api.list_namespace()
-        names = [ns.metadata.name for ns in resp.items]
-        return [ns for ns in names if self.rbac.can_discover(ns).allowed]
+        try:
+            resp = self._core_api.list_namespace()
+            names = [ns.metadata.name for ns in resp.items]
+            return [ns for ns in names if self.rbac.can_discover(ns).allowed]
+        except Exception as exc:
+            # Least-privilege namespace-scoped ServiceAccounts do not have cluster-wide
+            # permission to list namespaces (403). Fall back to configured READONLY_NAMESPACES.
+            logger.warning(
+                "Cluster-wide list_namespace() denied or unavailable (%s); falling back to READONLY_NAMESPACES.",
+                exc,
+            )
+            return list(self.rbac.readonly_namespaces)
 
     def list_deployments(self, namespace: str) -> List[Dict[str, Any]]:
         decision = self.rbac.can_discover(namespace)
@@ -678,6 +687,8 @@ class KubernetesClusterClient:
             labels = dict(pod.metadata.labels or {})
             if "app" in labels:
                 deployment_guess = labels["app"]
+            elif "app.kubernetes.io/name" in labels:
+                deployment_guess = labels["app.kubernetes.io/name"]
             elif owner_refs:
                 owner = owner_refs[0].name
                 deployment_guess = "-".join(owner.split("-")[:-1]) if "-" in owner else owner
@@ -817,14 +828,36 @@ class KubernetesClusterClient:
             text = _MOCK_STATE.logs.get((namespace, pod_name), "No logs recorded for this simulated pod.")
             return redact_text(text)
 
+        kwargs: Dict[str, Any] = {"name": pod_name, "namespace": namespace, "tail_lines": tail_lines}
+        if container:
+            kwargs["container"] = container
+
+        current_logs = ""
+        current_err = ""
         try:
-            kwargs: Dict[str, Any] = {"name": pod_name, "namespace": namespace, "tail_lines": tail_lines}
-            if container:
-                kwargs["container"] = container
-            raw = self._core_api.read_namespaced_pod_log(**kwargs)
-            return redact_text(raw)
+            current_logs = self._core_api.read_namespaced_pod_log(**kwargs) or ""
         except Exception as exc:
-            return f"Unable to fetch logs for {namespace}/{pod_name}: {exc}"
+            current_err = str(exc)
+
+        # For CrashLoopBackOff / OOMKilled pods, the root cause is usually in the
+        # PREVIOUS terminated container's logs rather than the newly restarted one.
+        previous_logs = ""
+        try:
+            prev_kwargs = dict(kwargs, previous=True)
+            previous_logs = self._core_api.read_namespaced_pod_log(**prev_kwargs) or ""
+        except Exception:
+            previous_logs = ""
+
+        if previous_logs and current_logs:
+            return redact_text(
+                f"--- PREVIOUS CONTAINER LOGS ---\n{previous_logs.strip()}\n\n"
+                f"--- CURRENT CONTAINER LOGS ---\n{current_logs.strip()}"
+            )
+        if previous_logs:
+            return redact_text(f"--- PREVIOUS CONTAINER LOGS ---\n{previous_logs.strip()}")
+        if current_logs:
+            return redact_text(current_logs)
+        return f"Unable to fetch logs for {namespace}/{pod_name}: {current_err or 'no logs available'}"
 
     def get_metrics_server_pods(self, namespace: str) -> Dict[str, Any]:
         """Query Kubernetes Metrics Server if installed (optional)."""
