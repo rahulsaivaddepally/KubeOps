@@ -1,0 +1,74 @@
+# ============================================================================
+# Read-Only Discovery RBAC (Least Privilege, Namespace-Scoped)
+# Grants Discovery Agent permission to READ workloads, events, and logs in
+# dev-team and test-team. NO write/patch/delete verbs and NO Secret access!
+# ============================================================================
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: k8s-ops-discovery
+  namespace: k8s-ops
+  annotations:
+    # Replace with your IAM Role ARN for IRSA when deploying AWS Bedrock on EKS:
+    # eks.amazonaws.com/role-arn: arn:aws:iam::ACCOUNT_ID:role/k8s-ops-backend-role
+    app.kubernetes.io/component: discovery
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: k8s-ops-readonly-role
+  namespace: dev-team
+rules:
+  - apiGroups: [""]
+    resources: ["pods", "pods/log", "services", "events", "configmaps"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["apps"]
+    resources: ["deployments", "replicasets"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["metrics.k8s.io"]
+    resources: ["pods"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: k8s-ops-readonly-binding
+  namespace: dev-team
+subjects:
+  - kind: ServiceAccount
+    name: k8s-ops-discovery
+    namespace: k8s-ops
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: k8s-ops-readonly-role
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: k8s-ops-readonly-role
+  namespace: test-team
+rules:
+  - apiGroups: [""]
+    resources: ["pods", "pods/log", "services", "events", "configmaps"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["apps"]
+    resources: ["deployments", "replicasets"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["metrics.k8s.io"]
+    resources: ["pods"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: k8s-ops-readonly-binding
+  namespace: test-team
+subjects:
+  - kind: ServiceAccount
+    name: k8s-ops-discovery
+    namespace: k8s-ops
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: k8s-ops-readonly-role

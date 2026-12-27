@@ -1,0 +1,82 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: k8sops-postgres
+    environment:
+      POSTGRES_DB: k8sops
+      POSTGRES_USER: k8sops
+      POSTGRES_PASSWORD: change-me-in-local-dev
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U k8sops -d k8sops"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: k8sops-backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      APP_ENV: development
+      DATABASE_URL: postgresql+psycopg://k8sops:change-me-in-local-dev@postgres:5432/k8sops
+      K8S_MODE: ${K8S_MODE:-mock}
+      AI_PROVIDER: ${AI_PROVIDER:-mock}
+      AWS_REGION: ${AWS_REGION:-us-east-1}
+      BEDROCK_MODEL_ID: ${BEDROCK_MODEL_ID:-anthropic.claude-3-5-sonnet-20240620-v1:0}
+      LLM_API_BASE_URL: ${LLM_API_BASE_URL:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+      READONLY_NAMESPACES: ${READONLY_NAMESPACES:-dev-team,test-team,default}
+      ALLOWED_NAMESPACES: ${ALLOWED_NAMESPACES:-dev-team}
+      REMEDIATION_ENABLED: ${REMEDIATION_ENABLED:-true}
+      PROMETHEUS_URL: ${PROMETHEUS_URL:-}
+      CORS_ORIGINS: http://localhost:5173,http://localhost:3000,http://localhost:8080
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: ""
+    container_name: k8sops-frontend
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "8080:80"
+    restart: unless-stopped
+
+  sample-app:
+    build:
+      context: ./sample-app
+      dockerfile: Dockerfile
+    container_name: k8sops-sample-app
+    environment:
+      APP_NAME: demo-payments-service
+      APP_VERSION: "1.0.0"
+      ALLOCATE_MEMORY_MB: "0"
+      CRASH_ON_START: "false"
+    ports:
+      - "5000:5000"
+    restart: unless-stopped
+
+volumes:
+  postgres_data:

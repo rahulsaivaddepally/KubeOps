@@ -1,0 +1,25 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: sample-healthy-app
+  namespace: dev-team
+spec:
+  selector:
+    app: sample-healthy-app
+  ports:
+    - name: http
+      port: 5000
+      targetPort: 5000
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: protected-billing-api
+  namespace: test-team
+spec:
+  selector:
+    app: protected-billing-api
+  ports:
+    - name: http
+      port: 5000
+      targetPort: 5000

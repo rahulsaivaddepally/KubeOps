@@ -1,0 +1,6 @@
+apiVersion: v2
+name: intelligent-k8s-operations
+description: Helm chart for the Intelligent Kubernetes Operations Platform on AWS EKS
+type: application
+version: 1.0.0
+appVersion: "1.0.0"

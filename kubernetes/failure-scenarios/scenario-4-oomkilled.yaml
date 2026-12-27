@@ -1,0 +1,63 @@
+# ============================================================================
+# Scenario 4: OOMKilled (deploy ONLY in dev-team)
+# Safe: the container itself is capped at 128Mi so ONLY this pod gets OOMKilled
+# by the kernel; it cannot exhaust node memory.
+# Reproduce:  kubectl apply -f kubernetes/failure-scenarios/scenario-4-oomkilled.yaml
+# Clean up:   kubectl delete -f kubernetes/failure-scenarios/scenario-4-oomkilled.yaml
+# ============================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: oomkilled-demo
+  namespace: dev-team
+  labels:
+    app: oomkilled-demo
+    k8s-ops.io/scenario: "oomkilled"
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: oomkilled-demo
+  template:
+    metadata:
+      labels:
+        app: oomkilled-demo
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+      containers:
+        - name: app
+          image: YOUR_AWS_ACCOUNT_ID.dkr.ecr.us-east-1.amazonaws.com/k8s-ops-sample-app:1.0.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 5000
+          env:
+            - name: APP_NAME
+              value: "oomkilled-demo"
+            - name: ALLOCATE_MEMORY_MB
+              value: "200"
+            - name: ALLOCATE_STEP_MB
+              value: "25"
+          resources:
+            requests:
+              cpu: 100m
+              memory: 64Mi
+            limits:
+              cpu: 250m
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            privileged: false
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: oomkilled-demo
+  namespace: dev-team
+spec:
+  selector:
+    app: oomkilled-demo
+  ports:
+    - port: 5000
+      targetPort: 5000

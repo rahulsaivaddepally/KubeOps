@@ -1,0 +1,62 @@
+# ============================================================================
+# Scenario 1: CrashLoopBackOff (deploy ONLY in dev-team)
+# Safe: tiny resource limits so it cannot destabilize the cluster.
+# Reproduce:  kubectl apply -f kubernetes/failure-scenarios/scenario-1-crashloop.yaml
+# Clean up:   kubectl delete -f kubernetes/failure-scenarios/scenario-1-crashloop.yaml
+# ============================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: crashloop-demo
+  namespace: dev-team
+  labels:
+    app: crashloop-demo
+    k8s-ops.io/scenario: "crashloopbackoff"
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: crashloop-demo
+  template:
+    metadata:
+      labels:
+        app: crashloop-demo
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+      containers:
+        - name: app
+          image: YOUR_AWS_ACCOUNT_ID.dkr.ecr.us-east-1.amazonaws.com/k8s-ops-sample-app:1.0.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 5000
+          env:
+            - name: APP_NAME
+              value: "crashloop-demo"
+            - name: CRASH_ON_START
+              value: "true"
+            - name: CRASH_EXIT_CODE
+              value: "1"
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            privileged: false
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: crashloop-demo
+  namespace: dev-team
+spec:
+  selector:
+    app: crashloop-demo
+  ports:
+    - port: 5000
+      targetPort: 5000

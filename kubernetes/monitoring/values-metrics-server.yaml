@@ -1,0 +1,18 @@
+# Helm values for metrics-server/metrics-server
+# Install command:
+#   helm repo add metrics-server https://kubernetes-sigs.github.io/metrics-server/
+#   helm repo update
+#   helm upgrade --install metrics-server metrics-server/metrics-server \
+#     -n kube-system -f kubernetes/monitoring/values-metrics-server.yaml
+
+args:
+  - --kubelet-insecure-tls=false
+  - --kubelet-preferred-address-types=InternalIP,ExternalIP,Hostname
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    cpu: 200m
+    memory: 256Mi

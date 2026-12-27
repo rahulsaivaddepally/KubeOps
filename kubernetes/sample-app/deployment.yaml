@@ -1,0 +1,91 @@
+# Healthy baseline sample app in `dev-team` AND a protected app in `test-team`
+# used to prove cross-namespace RBAC write denial.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sample-healthy-app
+  namespace: dev-team
+  labels:
+    app: sample-healthy-app
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: sample-healthy-app
+  template:
+    metadata:
+      labels:
+        app: sample-healthy-app
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+      containers:
+        - name: app
+          image: YOUR_AWS_ACCOUNT_ID.dkr.ecr.us-east-1.amazonaws.com/k8s-ops-sample-app:1.0.0
+          ports:
+            - containerPort: 5000
+          env:
+            - name: APP_NAME
+              value: "sample-healthy-app"
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            privileged: false
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 5000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: protected-billing-api
+  namespace: test-team
+  labels:
+    app: protected-billing-api
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: protected-billing-api
+  template:
+    metadata:
+      labels:
+        app: protected-billing-api
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+      containers:
+        - name: api
+          image: YOUR_AWS_ACCOUNT_ID.dkr.ecr.us-east-1.amazonaws.com/k8s-ops-sample-app:1.0.0
+          ports:
+            - containerPort: 5000
+          env:
+            - name: APP_NAME
+              value: "protected-billing-api"
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            privileged: false
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 5000
+            initialDelaySeconds: 5
+            periodSeconds: 10

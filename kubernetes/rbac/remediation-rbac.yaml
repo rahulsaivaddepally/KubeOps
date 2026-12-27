@@ -1,0 +1,45 @@
+# ============================================================================
+# Remediation RBAC (Separate Identity, Namespace-Scoped ONLY to dev-team)
+# IMPORTANT:
+#   - Can patch/get/list ONLY `deployments` in `dev-team`.
+#   - Has ZERO permissions in `test-team` (cross-namespace write is DENIED).
+#   - Has ZERO `delete` permissions and ZERO access to `secrets`.
+#   - Never uses `cluster-admin`.
+# ============================================================================
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: k8s-ops-remediator
+  namespace: k8s-ops
+  annotations:
+    app.kubernetes.io/component: remediation-executor
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: k8s-ops-remediation-role
+  namespace: dev-team
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "list", "patch"]
+  - apiGroups: [""]
+    resources: ["pods", "pods/log", "services", "events"]
+    verbs: ["get", "list"]
+  - apiGroups: ["metrics.k8s.io"]
+    resources: ["pods"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: k8s-ops-remediation-binding
+  namespace: dev-team
+subjects:
+  - kind: ServiceAccount
+    name: k8s-ops-remediator
+    namespace: k8s-ops
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: k8s-ops-remediation-role

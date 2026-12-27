@@ -1,0 +1,55 @@
+# ============================================================================
+# Scenario 2: ImagePullBackOff (deploy ONLY in dev-team)
+# References a deliberately invalid image tag so kubelet fails to pull it.
+# Reproduce:  kubectl apply -f kubernetes/failure-scenarios/scenario-2-imagepull.yaml
+# Clean up:   kubectl delete -f kubernetes/failure-scenarios/scenario-2-imagepull.yaml
+# ============================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: imagepull-demo
+  namespace: dev-team
+  labels:
+    app: imagepull-demo
+    k8s-ops.io/scenario: "imagepullbackoff"
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: imagepull-demo
+  template:
+    metadata:
+      labels:
+        app: imagepull-demo
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+      containers:
+        - name: web
+          image: nginx:this-tag-does-not-exist-999
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            privileged: false
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: imagepull-demo
+  namespace: dev-team
+spec:
+  selector:
+    app: imagepull-demo
+  ports:
+    - port: 80
+      targetPort: 8080

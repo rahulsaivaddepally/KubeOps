@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: k8s-ops-backend-config
+  namespace: {{ .Values.namespace }}
+  labels:
+    {{- include "k8s-ops.labels" . | nindent 4 }}
+data:
+  READONLY_NAMESPACES: {{ join "," .Values.rbac.readonlyNamespaces | quote }}
+  ALLOWED_NAMESPACES: {{ join "," .Values.rbac.allowedNamespaces | quote }}
+  {{- range $key, $val := .Values.backend.env }}
+  {{ $key }}: {{ $val | quote }}
+  {{- end }}

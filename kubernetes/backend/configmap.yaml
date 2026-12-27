@@ -1,0 +1,20 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: k8s-ops-backend-config
+  namespace: k8s-ops
+data:
+  APP_ENV: "production"
+  LOG_LEVEL: "INFO"
+  K8S_MODE: "incluster"
+  AI_PROVIDER: "mock"
+  AWS_REGION: "us-east-1"
+  BEDROCK_MODEL_ID: "anthropic.claude-3-5-sonnet-20240620-v1:0"
+  READONLY_NAMESPACES: "dev-team,test-team"
+  ALLOWED_NAMESPACES: "dev-team"
+  REMEDIATION_ENABLED: "true"
+  MAX_CPU_LIMIT_MILLICORES: "2000"
+  MAX_MEMORY_LIMIT_MI: "2048"
+  # Optional Prometheus URL once kube-prometheus-stack is installed in `monitoring`:
+  PROMETHEUS_URL: "http://kube-prometheus-stack-prometheus.monitoring.svc.cluster.local:9090"
+  CORS_ORIGINS: "http://localhost:8080,http://localhost:5173"

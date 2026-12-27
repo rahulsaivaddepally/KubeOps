@@ -1,0 +1,59 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: k8s-ops-backend
+  namespace: k8s-ops
+  labels:
+    app: k8s-ops-backend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: k8s-ops-backend
+  template:
+    metadata:
+      labels:
+        app: k8s-ops-backend
+    spec:
+      # Uses the dedicated namespace-scoped remediation SA ONLY allowed in `dev-team`.
+      # To isolate discovery even further, mount a separate discovery kubeconfig.
+      serviceAccountName: k8s-ops-remediator
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+      containers:
+        - name: backend
+          image: YOUR_AWS_ACCOUNT_ID.dkr.ecr.us-east-1.amazonaws.com/k8s-ops-backend:1.0.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: k8s-ops-backend-config
+            - secretRef:
+                name: k8s-ops-backend-secrets
+          resources:
+            requests:
+              cpu: 150m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            privileged: false
+            capabilities:
+              drop: ["ALL"]
+          readinessProbe:
+            httpGet:
+              path: /api/health/ready
+              port: 8000
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: 8000
+            initialDelaySeconds: 15
+            periodSeconds: 20

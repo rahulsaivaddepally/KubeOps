@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend
+  namespace: k8s-ops
+  labels:
+    app: k8s-ops-frontend
+spec:
+  type: ClusterIP
+  selector:
+    app: k8s-ops-frontend
+  ports:
+    - name: http
+      port: 80
+      targetPort: 80

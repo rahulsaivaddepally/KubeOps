@@ -1,0 +1,44 @@
+# ============================================================================
+# Scenario 3: Pending Pod (deploy ONLY in dev-team)
+# Deliberately requests impossible CPU/memory and a non-existent nodeSelector.
+# Safe: pod remains unscheduled and consumes zero cluster RAM/CPU.
+# Reproduce:  kubectl apply -f kubernetes/failure-scenarios/scenario-3-pending.yaml
+# Clean up:   kubectl delete -f kubernetes/failure-scenarios/scenario-3-pending.yaml
+# ============================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pending-demo
+  namespace: dev-team
+  labels:
+    app: pending-demo
+    k8s-ops.io/scenario: "pending"
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: pending-demo
+  template:
+    metadata:
+      labels:
+        app: pending-demo
+    spec:
+      nodeSelector:
+        nonexistent-gpu-node: ultra-rare
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+      containers:
+        - name: worker
+          image: python:3.12-slim
+          command: ["python", "-c", "import time; time.sleep(3600)"]
+          resources:
+            requests:
+              cpu: "64"
+              memory: 256Gi
+            limits:
+              cpu: "64"
+              memory: 256Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            privileged: false
